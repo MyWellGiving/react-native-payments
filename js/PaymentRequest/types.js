@@ -51,7 +51,12 @@ export type PaymentOptions = {
   requestPayerPhone: boolean,
   requestShipping: boolean,
   requestBilling: boolean,
-  shippingType: PaymentShippingType
+  shippingType: PaymentShippingType,
+  // iOS, with requestPayerName: Apple counts a given name alone as the name.
+  // When set, an authorization without both given and family name is
+  // answered on the sheet ("Enter your first and last name.") and never
+  // reaches JS; the giver fixes it and authorizes again, or closes the sheet.
+  requirePayerFullName?: boolean
 };
 
 // https://www.w3.org/TR/payment-request/#paymentitem-dictionary

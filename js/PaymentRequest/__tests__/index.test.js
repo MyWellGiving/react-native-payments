@@ -64,7 +64,32 @@ const DETAILS = {
 };
 
 describe('PaymentRequest', () => {
-  describe('constructor', () => {});
+  describe('constructor', () => {
+    // The native module reads `requirePayerFullName` off the options it was
+    // created with (`initialOptions`), so it must arrive there unchanged.
+    it('passes requirePayerFullName to the native request', () => {
+      const spy = jest.spyOn(mockNativePaymentsSupportedIOS, 'createPaymentRequest');
+      const options = { requestPayerName: true, requirePayerFullName: true };
+
+      new PaymentRequest(METHOD_DATA, DETAILS, options);
+
+      expect(spy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ requirePayerFullName: true })
+      );
+      spy.mockRestore();
+    });
+
+    it('leaves the option out when the caller does not set it', () => {
+      const spy = jest.spyOn(mockNativePaymentsSupportedIOS, 'createPaymentRequest');
+
+      new PaymentRequest(METHOD_DATA, DETAILS, { requestPayerName: true });
+
+      expect(spy.mock.calls[0][2].requirePayerFullName).toBeUndefined();
+      spy.mockRestore();
+    });
+  });
 
   describe('attributes', () => {
     describe('id', () => {
