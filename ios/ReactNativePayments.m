@@ -95,12 +95,14 @@ RCT_EXPORT_METHOD(abort: (RCTResponseSenderBlock)callback)
 RCT_EXPORT_METHOD(complete: (NSString *)paymentStatus
                   callback: (RCTResponseSenderBlock)callback)
 {
-    if ([paymentStatus isEqualToString: @"success"]) {
-        self.completion(PKPaymentAuthorizationStatusSuccess);
-    } else {
-        self.completion(PKPaymentAuthorizationStatusFailure);
+    if (self.completion) {
+        PKPaymentAuthorizationStatus status = [paymentStatus isEqualToString: @"success"]
+            ? PKPaymentAuthorizationStatusSuccess
+            : PKPaymentAuthorizationStatusFailure;
+        self.completion([[PKPaymentAuthorizationResult alloc] initWithStatus:status errors:nil]);
+        self.completion = nil;
     }
-    
+
     callback(@[[NSNull null]]);
 }
 
@@ -164,10 +166,26 @@ RCT_EXPORT_METHOD(handleDetailsUpdate: (NSDictionary *)details
 
 // DELEGATES
 // ---------------
+// The iOS 11+ callback (the status-only `completion:` form is deprecated): it
+// can hand the sheet field errors, so the giver fixes a field in place
+// instead of the payment failing after they approved it.
 - (void) paymentAuthorizationViewController:(PKPaymentAuthorizationViewController *)controller
                         didAuthorizePayment:(PKPayment *)payment
-                                 completion:(void (^)(PKPaymentAuthorizationStatus))completion
+                                    handler:(void (^)(PKPaymentAuthorizationResult * _Nonnull))completion
 {
+    // Apple counts a given name alone as the `name` that requestPayerName
+    // requires. With requirePayerFullName the sheet asks for the rest and
+    // stays open; JS hears nothing until the giver authorizes again with a
+    // full name (this method runs again), or closes the sheet (onuserdismiss).
+    if ([self.initialOptions[@"requirePayerFullName"] boolValue]
+        && ![ReactNativePayments contactHasFullName:payment.shippingContact]) {
+        NSError *nameError = [PKPaymentRequest paymentContactInvalidErrorWithContactField:PKContactFieldName
+                                                                     localizedDescription:@"Enter your first and last name."];
+        completion([[PKPaymentAuthorizationResult alloc] initWithStatus:PKPaymentAuthorizationStatusFailure
+                                                                 errors:@[nameError]]);
+        return;
+    }
+
     // Store completion for later use
     self.completion = completion;
     
@@ -497,6 +515,14 @@ RCT_EXPORT_METHOD(handleDetailsUpdate: (NSDictionary *)details
     
     [self sendEventWithName:@"NativePayments:onuseraccept"
                         body:paymentResponse];
+}
+
++ (BOOL)contactHasFullName:(PKContact *_Nullable)contact
+{
+    NSCharacterSet *blank = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+    NSString *given = [contact.name.givenName stringByTrimmingCharactersInSet:blank];
+    NSString *family = [contact.name.familyName stringByTrimmingCharactersInSet:blank];
+    return given.length > 0 && family.length > 0;
 }
 
 - (void)handleGatewayError:(NSError *_Nonnull)error
