@@ -24,7 +24,7 @@
 @property (nonatomic, strong) GatewayManager *gatewayManager;
 @property BOOL hasGatewayParameters;
 @property (nonatomic, strong) PKPaymentAuthorizationViewController *viewController;
-@property (nonatomic, copy) void (^completion)(PKPaymentAuthorizationResult * _Nonnull);
+@property (nonatomic, copy) void (^ _Nullable completion)(PKPaymentAuthorizationResult * _Nonnull);
 @property (nonatomic, copy) void (^shippingContactCompletion)(PKPaymentAuthorizationStatus, NSArray<PKShippingMethod *> * _Nonnull, NSArray<PKPaymentSummaryItem *> * _Nonnull);
 @property (nonatomic, copy) void (^shippingMethodCompletion)(PKPaymentAuthorizationStatus, NSArray<PKPaymentSummaryItem *> * _Nonnull);
 

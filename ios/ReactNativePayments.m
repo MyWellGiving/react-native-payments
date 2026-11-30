@@ -209,6 +209,19 @@ RCT_EXPORT_METHOD(handleDetailsUpdate: (NSDictionary *)details
                    didSelectShippingContact:(PKContact *)contact
                                  completion:(nonnull void (^)(PKPaymentAuthorizationStatus, NSArray<PKShippingMethod *> * _Nonnull, NSArray<PKPaymentSummaryItem *> * _Nonnull))completion
 {
+    // A contact-only sheet (requirePayerFullName, no shipping address) has
+    // nothing that depends on the contact, so answer here. JS answers only the
+    // first contact change on iOS unless the caller listens for
+    // shippingaddresschange, so a giver who edits their name after the
+    // full-name error would otherwise leave the sheet waiting on JS.
+    if ([self.initialOptions[@"requirePayerFullName"] boolValue]
+        && ![self.initialOptions[@"requestShipping"] boolValue]) {
+        completion(PKPaymentAuthorizationStatusSuccess,
+                   self.paymentRequest.shippingMethods ?: @[],
+                   self.paymentRequest.paymentSummaryItems ?: @[]);
+        return;
+    }
+
     self.shippingContactCompletion = completion;
     
     CNPostalAddress *postalAddress = contact.postalAddress;
